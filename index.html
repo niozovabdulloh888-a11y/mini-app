@@ -2,14 +2,183 @@
 <html lang="uz">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mening Mini App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mazali Taomlar</title>
     <script src="https://telegram.org"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background-color: #f5f5f7; color: #1c1c1e; padding-bottom: 90px; }
+        header { background: #ff6b00; color: white; padding: 18px 15px; text-align: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        header h1 { font-size: 20px; font-weight: 700; }
+        header p { font-size: 13px; opacity: 0.9; margin-top: 3px; }
+        .menu-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 15px; }
+        .card { background: white; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+        .emoji-img { font-size: 54px; text-align: center; background: #fff4eb; border-radius: 12px; padding: 15px 0; margin-bottom: 10px; }
+        .title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+        .price { font-size: 14px; color: #ff6b00; font-weight: 700; margin-bottom: 10px; }
+        .btn-add { width: 100%; background: #ff6b00; color: white; border: none; padding: 9px; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; }
+        .counter { display: flex; align-items: center; justify-content: space-between; background: #f0f0f2; border-radius: 10px; padding: 4px; }
+        .counter button { width: 30px; height: 30px; border: none; background: white; border-radius: 8px; font-size: 18px; font-weight: bold; color: #ff6b00; cursor: pointer; }
+        .counter span { font-weight: 700; font-size: 15px; }
+        .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 12px 15px; box-shadow: 0 -2px 10px rgba(0,0,0,0.08); display: none; z-index: 200; }
+        .btn-checkout { width: 100%; background: #28a745; color: white; border: none; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 300; align-items: flex-end; }
+        .modal-content { background: white; width: 100%; border-radius: 20px 20px 0 0; padding: 20px; max-height: 85vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .close-btn { background: #eee; border: none; width: 30px; height: 30px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+        .order-list { margin-bottom: 15px; font-size: 14px; }
+        .order-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #eee; }
+        input, textarea { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 10px; font-size: 14px; }
+        .btn-send { width: 100%; background: #0088cc; color: white; border: none; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 5px; }
+    </style>
 </head>
-<body style="font-family: sans-serif; text-align: center; padding: 30px; background-color: #f4f4f9;">
-    <h1>Salom, Telegram!</h1>
-    <p>Bu mening birinchi Mini App ilovam.</p>
-    <button onclick="Telegram.WebApp.close()" style="padding: 10px 20px; font-size: 16px; background: #0088cc; color: white; border: none; border-radius: 8px; cursor: pointer;">Ilovani yopish</button>
+<body>
+
+<header>
+    <h1>🍔 Mazali Taomlar</h1>
+    <p>Tezkor va issiq yetkazib berish!</p>
+</header>
+
+<div class="menu-grid" id="menu"></div>
+
+<div class="bottom-bar" id="bottomBar">
+    <button class="btn-checkout" onclick="openModal()">
+        <span>🛒 Savatchani ko'rish</span>
+        <span id="totalPriceBtn">0 so'm</span>
+    </button>
+</div>
+
+<div class="modal" id="orderModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Sizning buyurtmangiz</h3>
+            <button class="close-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div class="order-list" id="orderList"></div>
+        <div style="font-weight: 700; font-size: 16px; margin-bottom: 15px; text-align: right;" id="modalTotal"></div>
+        
+        <input type="text" id="userName" placeholder="Ismingiz (masalan: Ali)">
+        <input type="tel" id="userPhone" placeholder="Telefon raqamingiz (+998...)">
+        <textarea id="userAddress" rows="2" placeholder="Yetkazib berish manzili..."></textarea>
+        
+        <button class="btn-send" onclick="sendOrder()">✅ Buyurtmani tasdiqlash</button>
+    </div>
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    // 👇 SIZNING TELEGRAM USERNAME'INGIZ (@ belgisiz yozing!)
+    const ADMIN_USERNAME = "@nyzzvv";
+
+    const products = [
+        { id: 1, name: "Chizburger", price: 32000, emoji: "🍔" },
+        { id: 2, name: "Lavash mol go'shtli", price: 35000, emoji: "🌯" },
+        { id: 3, name: "Pepperoni Pitsa", price: 75000, emoji: "🍕" },
+        { id: 4, name: "Kartoshka Fri", price: 18000, emoji: "🍟" },
+        { id: 5, name: "Klab Sendvich", price: 34000, emoji: "🥪" },
+        { id: 6, name: "Coca-Cola 1L", price: 14000, emoji: "🥤" }
+    ];
+
+    let cart = {};
+
+    function renderMenu() {
+        const menuEl = document.getElementById('menu');
+        menuEl.innerHTML = products.map(p => {
+            const qty = cart[p.id] || 0;
+            return `
+                <div class="card">
+                    <div>
+                        <div class="emoji-img">${p.emoji}</div>
+                        <div class="title">${p.name}</div>
+                        <div class="price">${p.price.toLocaleString()} so'm</div>
+                    </div>
+                    ${qty === 0 
+                        ? `<button class="btn-add" onclick="updateQty(${p.id}, 1)">+ Qo'shish</button>`
+                        : `<div class="counter">
+                            <button onclick="updateQty(${p.id}, -1)">-</button>
+                            <span>${qty}</span>
+                            <button onclick="updateQty(${p.id}, 1)">+</button>
+                           </div>`
+                    }
+                </div>
+            `;
+        }).join('');
+        updateBottomBar();
+    }
+
+    function updateQty(id, change) {
+        cart[id] = (cart[id] || 0) + change;
+        if (cart[id] <= 0) delete cart[id];
+        renderMenu();
+    }
+
+    function updateBottomBar() {
+        let total = 0;
+        for (let id in cart) {
+            const item = products.find(p => p.id == id);
+            total += item.price * cart[id];
+        }
+        const bar = document.getElementById('bottomBar');
+        if (total > 0) {
+            bar.style.display = 'block';
+            document.getElementById('totalPriceBtn').innerText = total.toLocaleString() + " so'm";
+        } else {
+            bar.style.display = 'none';
+        }
+    }
+
+    function openModal() {
+        let listHtml = '';
+        let total = 0;
+        for (let id in cart) {
+            const item = products.find(p => p.id == id);
+            const sum = item.price * cart[id];
+            total += sum;
+            listHtml += `<div class="order-item"><span>${item.emoji} ${item.name} x ${cart[id]}</span><b>${sum.toLocaleString()} so'm</b></div>`;
+        }
+        document.getElementById('orderList').innerHTML = listHtml;
+        document.getElementById('modalTotal').innerText = "Jami: " + total.toLocaleString() + " so'm";
+        
+        if (tg.initDataUnsafe?.user?.first_name && !document.getElementById('userName').value) {
+            document.getElementById('userName').value = tg.initDataUnsafe.user.first_name;
+        }
+        document.getElementById('orderModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+        document.getElementById('orderModal').style.display = 'none';
+    }
+
+    function sendOrder() {
+        const name = document.getElementById('userName').value.trim();
+        const phone = document.getElementById('userPhone').value.trim();
+        const address = document.getElementById('userAddress').value.trim();
+
+        if (!name || !phone || !address) {
+            alert("Iltimos, ism, telefon va manzilni to'liq kiriting!");
+            return;
+        }
+
+        let text = `🆕 YANGI BUYURTMA!\n\n`;
+        let total = 0;
+        for (let id in cart) {
+            const item = products.find(p => p.id == id);
+            const sum = item.price * cart[id];
+            total += sum;
+            text += `• ${item.name} (${cart[id]} ta) — ${sum.toLocaleString()} so'm\n`;
+        }
+        text += `\n💰 Jami: ${total.toLocaleString()} so'm\n`;
+        text += `👤 Mijoz: ${name}\n`;
+        text += `📞 Tel: ${phone}\n`;
+        text += `📍 Manzil: ${address}`;
+
+        const url = `https://t.me{ADMIN_USERNAME}?text=${encodeURIComponent(text)}`;
+        tg.openTelegramLink(url);
+    }
+
+    renderMenu();
+</script>
 </body>
 </html>
-S
