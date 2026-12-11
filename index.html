@@ -66,10 +66,10 @@
 </div>
 
 <script>
-    const tg = window.Telegram.WebApp;
-    tg.expand();
+    const tg = window.Telegram ? window.Telegram.WebApp : null;
+    if (tg) tg.expand();
 
-    // 👇 SIZNING TELEGRAM USERNAME'INGIZ (@ belgisiz yozing!)
+    // 👇 SHU YERGA O'Z TELEGRAM USERNAME'INGIZNI YOZING (@ belgisiz)
     const ADMIN_USERNAME = "@nyzzvv";
 
     const products = [
@@ -141,7 +141,7 @@
         document.getElementById('orderList').innerHTML = listHtml;
         document.getElementById('modalTotal').innerText = "Jami: " + total.toLocaleString() + " so'm";
         
-        if (tg.initDataUnsafe?.user?.first_name && !document.getElementById('userName').value) {
+        if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && !document.getElementById('userName').value) {
             document.getElementById('userName').value = tg.initDataUnsafe.user.first_name;
         }
         document.getElementById('orderModal').style.display = 'flex';
@@ -161,24 +161,31 @@
             return;
         }
 
-        let text = `🆕 YANGI BUYURTMA!\n\n`;
+        let text = "🆕 YANGI BUYURTMA!\n\n";
         let total = 0;
         for (let id in cart) {
             const item = products.find(p => p.id == id);
             const sum = item.price * cart[id];
             total += sum;
-            text += `• ${item.name} (${cart[id]} ta) — ${sum.toLocaleString()} so'm\n`;
+            text += "• " + item.name + " (" + cart[id] + " ta) — " + sum.toLocaleString() + " so'm\n";
         }
-        text += `\n💰 Jami: ${total.toLocaleString()} so'm\n`;
-        text += `👤 Mijoz: ${name}\n`;
-        text += `📞 Tel: ${phone}\n`;
-        text += `📍 Manzil: ${address}`;
+        text += "\n💰 Jami: " + total.toLocaleString() + " so'm\n";
+        text += "👤 Mijoz: " + name + "\n";
+        text += "📞 Tel: " + phone + "\n";
+        text += "📍 Manzil: " + address;
 
-        const url = `https://t.me{ADMIN_USERNAME}?text=${encodeURIComponent(text)}`;
-        tg.openTelegramLink(url);
+        const baseUrl = "https://t.me";
+        const fullUrl = baseUrl + ADMIN_USERNAME + "?text=" + encodeURIComponent(text);
+        
+        if (tg && tg.openTelegramLink) {
+            tg.openTelegramLink(fullUrl);
+        } else {
+            window.open(fullUrl, "_blank");
+        }
     }
 
     renderMenu();
 </script>
 </body>
 </html>
+
